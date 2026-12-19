@@ -1,0 +1,11 @@
+# Local builds, IDE state and design drafts
+/bin/
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+/*.exe
+/.local/
+TestResults/
