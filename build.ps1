@@ -1,24 +1,18 @@
-[CmdletBinding()]
 param([switch]$Test)
-
 $ErrorActionPreference = 'Stop'
-Push-Location $PSScriptRoot
+Push-Location (Join-Path $PSScriptRoot "src")
 try {
-    $framework = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
-    $compiler = Join-Path $framework 'csc.exe'
-    if (-not (Test-Path $compiler)) { throw 'Install .NET Framework 4.8 on 64-bit Windows.' }
-    New-Item -ItemType Directory -Force -Path bin | Out-Null
-    $options = @('/nologo', '/optimize+', '/warnaserror+', '/reference:System.Xaml.dll')
-    foreach ($assembly in 'PresentationCore', 'PresentationFramework', 'WindowsBase') {
-        $options += "/reference:$framework\WPF\$assembly.dll"
-    }
-    & $compiler @options /target:winexe /out:bin\HexDeck.exe /win32icon:assets\HexDeck.ico /win32manifest:src\app.manifest 'src\*.cs'
-    if ($LASTEXITCODE) { throw 'Application build failed.' }
+    New-Item -ItemType Directory -Force ..\bin | Out-Null
+    windres hexdeck.rc -O coff -o ..\bin\hexdeck-res.o
+    if ($LASTEXITCODE) { throw 'Resource compilation failed' }
+    $flags = @('-std=c++17','-finput-charset=UTF-8','-Os','-Wall','-Wextra','-Werror','-static','-s','-municode','-DUNICODE','-D_UNICODE')
+    g++ @flags -mwindows main.cpp ..\bin\hexdeck-res.o -lgdi32 -lmsimg32 -luser32 -o ..\bin\HexDeck.exe
+    if ($LASTEXITCODE) { throw 'Native build failed' }
     if ($Test) {
-        & $compiler @options /target:exe /main:HexDeck.Tests /out:bin\Tests.exe 'src\*.cs' 'tests\*.cs'
-        if ($LASTEXITCODE) { throw 'Test build failed.' }
-        & .\bin\Tests.exe
-        if ($LASTEXITCODE) { throw 'Tests failed.' }
+        g++ @flags ..\tests\tests.cpp ..\bin\hexdeck-res.o -lgdi32 -lmsimg32 -luser32 -o ..\bin\Tests.exe
+        if ($LASTEXITCODE) { throw 'Test compilation failed' }
+        & ..\bin\Tests.exe
+        if ($LASTEXITCODE) { throw 'Native tests failed' }
     }
 } finally {
     Pop-Location

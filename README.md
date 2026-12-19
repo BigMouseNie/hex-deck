@@ -1,8 +1,12 @@
 # Hex Deck
 
-Windows 桌面上的 32 位无符号整数编辑器。修改十六进制、十进制或二进制中的任意一项，其他两项会立即同步。
+基于 C++17 和 Win32 的 32 位无符号整数编辑器。修改十六进制、十进制或二进制中的任意一项，其他两项会立即同步。
 
 ![Hex Deck 深色主题](docs/dark.png)
+
+## 下载与运行
+
+适用于 Windows 10 / 11 x64。在 [GitHub Actions](https://github.com/BigMouseNie/hex-deck/actions/workflows/windows.yml) 中选择 main 分支最近一次成功的原生构建，下载 `HexDeck-windows-x64`，解压后运行 `HexDeck.exe`。程序可单文件运行。
 
 ## 使用
 
@@ -15,22 +19,24 @@ Windows 桌面上的 32 位无符号整数编辑器。修改十六进制、十�
 
 ## 构建和测试
 
-目标环境为 64 位 Windows 10 或 11，需 .NET Framework 4.8 或更高版本。在项目根目录打开 PowerShell，运行以下命令。
+安装 64 位 MinGW-w64，将 `g++` 和 `windres` 加入 PATH。在项目根目录运行 PowerShell 命令。
 
 ```powershell
 .\build.ps1 -Test
 .\bin\HexDeck.exe
 ```
 
-脚本使用系统自带的 .NET Framework C# 编译器，无需下载 NuGet 包。省略 `-Test` 可只构建程序。分发时只需复制 `bin\HexDeck.exe`。也可以用 Visual Studio 打开 `src\HexDeck.csproj`，需安装 .NET 桌面开发工具和 .NET Framework 4.8 目标包。
-
-启动时可传入一个十进制初始值，例如 `.\bin\HexDeck.exe 255`。
+省略 `-Test` 可只构建程序。启动时可传入十进制初始值，例如 `.\bin\HexDeck.exe 255`。另见[浅色主题预览](docs/light.png)。
 
 ## 项目结构
 
-- `src/BitOperations.cs` 负责输入解析、移位、刷子运算和二进制复制。
-- `src/BitSelection.cs` 负责位格坐标、框选和按下时的数值快照。
-- `src/ThemePalette.cs` 定义主题配色和持久化标识。
-- `src/MainWindow*.cs` 负责 WPF 界面、输入事件和主题。
-- `tests/Tests.cs` 覆盖全部刷子和起止位组合、单击、取消、数值边界和界面同步。测试会在 `bin/` 下生成八套主题和设置菜单的预览图。
+- `src/editor.hpp` 负责输入解析、位运算、单击与二维框选。
+- `src/main.cpp` 负责窗口消息、输入联动、剪贴板、主题和 GDI 绘制。
+- `src/rounded.hpp` 实现圆角抗锯齿。
+- `src/hexdeck.rc` 将图标和 DPI 清单嵌入可执行文件。
+- `tests/tests.cpp` 验证 4,096 种拖选组合、回拖取消、数值边界、控件联动和反复绘制后的 GDI 对象数。
 - `scripts/make-icon.ps1` 可重新生成 `assets/` 中的多尺寸图标。
+
+## 许可证
+
+[MIT](LICENSE)

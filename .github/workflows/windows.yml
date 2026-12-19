@@ -9,6 +9,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build and test
-        shell: powershell
-        run: .\build.ps1 -Test
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
+      - name: Build and test Win32 x64
+        shell: msys2 {0}
+        run: pwsh.exe -NoProfile -File ./build.ps1 -Test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HexDeck-windows-x64
+          path: bin/HexDeck.exe
+          if-no-files-found: error
