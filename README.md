@@ -19,10 +19,10 @@
 
 ## 构建和测试
 
-安装 64 位 MinGW-w64，将 `g++` 和 `windres` 加入 PATH。在项目根目录运行 PowerShell 命令。
+安装 64 位 MinGW-w64，将 `g++` 和 `windres` 加入 PATH。双击项目根目录的 `build.cmd` 即可编译。窗口会保留构建结果，不会修改系统执行策略。也可以在 PowerShell 中运行以下命令来构建并测试。
 
 ```powershell
-.\build.ps1 -Test
+.\build.cmd -Test
 .\bin\HexDeck.exe
 ```
 

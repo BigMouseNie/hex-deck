@@ -100,6 +100,27 @@ int wmain()
     DWORD after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     printf("GDI objects: %lu -> %lu\n", handles, after);
     assert(after <= handles + 1);
+    const Word beforeMinimize = app.value;
+    app.press(center(buttons[Minimize]));
+    assert(IsIconic(h));
+    ShowWindow(h, SW_RESTORE);
+    assert(!IsIconic(h) && app.value == beforeMinimize);
+    SetWindowPos(h, nullptr, 48, 48, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    RECT owner{};
+    GetWindowRect(h, &owner);
+    unsigned corners = 0;
+    for (HWND tile = GetTopWindow(nullptr); tile; tile = GetWindow(tile, GW_HWNDNEXT))
+    {
+        if (GetWindow(tile, GW_OWNER) != h || !(GetWindowLongW(tile, GWL_EXSTYLE) & WS_EX_LAYERED))
+            continue;
+        RECT bounds{};
+        GetWindowRect(tile, &bounds);
+        assert(IsWindowVisible(tile));
+        assert(bounds.left == owner.left || bounds.right == owner.right);
+        assert(bounds.top == owner.top || bounds.bottom == owner.bottom);
+        corners |= 1u << ((bounds.right == owner.right) + 2 * (bounds.bottom == owner.bottom));
+    }
+    assert(corners == 15);
     DestroyWindow(h);
     puts("Passed 4096 drag ranges, click, cancel, parsing, shift, controls and 80 theme/paint cycles.");
     return 0;

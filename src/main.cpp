@@ -43,13 +43,15 @@ constexpr Palette palettes[] = {
      color(0xD6BFA4), color(0xFFBF59), color(0x3D3124), color(0x574126)},
     {"matcha", L"抹茶", true, color(0xEFF2E4), color(0xFCFDF6), color(0xD0DABC), color(0x24331D),
      color(0x526644), color(0x476828), color(0xE7EED9), color(0xD6E6BD)}};
-constexpr Rect buttons[] = {{1336, 1, 42, 38},   {1386, 1, 42, 38},  {618, 125, 50, 50}, {1334, 125, 50, 50},
+constexpr Rect buttons[] = {{1286, 1, 42, 38}, {1336, 1, 42, 38}, {1386, 1, 42, 38},
+                            {618, 125, 50, 50}, {1334, 125, 50, 50},
                             {276, 251, 88, 40},  {365, 251, 88, 40}, {454, 251, 88, 40}, {543, 251, 88, 40},
                             {752, 251, 106, 40}, {874, 251, 97, 40}, {977, 251, 97, 40}, {1196, 251, 97, 40},
                             {1299, 251, 97, 40}};
 enum Action
 {
     Settings,
+    Minimize,
     Close,
     CopyHex,
     CopyDec,
@@ -78,6 +80,7 @@ struct App
     HWND window{}, edit[2]{};
     Word value = 0;
     Gesture gesture;
+    WindowCorners corners;
     Mode mode = Mode::Copy;
     bool rotate = false, menu = false, syncing = false;
     int hot = -1, theme = 0, invalid = -1;
@@ -144,6 +147,7 @@ struct App
         if (background)
             DeleteObject(background);
         background = CreateSolidBrush(colors().bg);
+        corners.refresh(window, px(19), colors().bg);
         for (HWND h : edit)
             InvalidateRect(h, nullptr, TRUE);
         redraw();
@@ -155,10 +159,11 @@ struct App
         mi.cbSize = sizeof mi;
         GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &mi);
         work = mi.rcWork;
-        scale = std::min(1014.0 * dpi / 96, (work.right - work.left) * .93) / 1448;
+        constexpr double defaultWidth = 1014.0 * 0.75;
+        scale = std::min(defaultWidth * dpi / 96, (work.right - work.left) * .93) / 1448;
         int w = px(1448), h = px(471);
         SetWindowPos(window, nullptr, 0, 0, w, h, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
-        SetWindowRgn(window, CreateRoundRectRgn(0, 0, w + 1, h + 1, px(46), px(46)), TRUE);
+        corners.refresh(window, px(19), colors().bg);
         const int sizes[] = {18, 21, 17, 19, 23, 49, 17, 22};
         for (int i = 0; i < 8; i++)
         {
@@ -281,6 +286,9 @@ struct App
         case Settings:
             showMenu(true);
             return;
+        case Minimize:
+            ShowWindow(window, SW_MINIMIZE);
+            return;
         case Close:
             DestroyWindow(window);
             return;
@@ -376,7 +384,7 @@ void App::draw(HDC dc)
     SetBkMode(dc, TRANSPARENT);
     RoundedBoxes boxes(dc, px(13));
     auto box = [&](Rect r, Color fill, Color edge, int radius = 8) {
-        boxes.draw(pixels(r),fill,edge,px(radius));
+        boxes.draw(pixels(r), fill, edge, px(radius));
     };
     auto text = [&](Rect r, const wchar_t *s, int font, Color ink, int align = DT_CENTER) {
         RECT b = pixels(r);
@@ -389,7 +397,7 @@ void App::draw(HDC dc)
         if (active || hot == id)
         {
             Color fill = active ? c.accent : id == Close ? RGB(200, 55, 60) : c.hover;
-            box(buttons[id], fill, fill, 6);
+            box(buttons[id], fill, fill, 8);
         }
         text(buttons[id], s, font,
              active                        ? c.ink()
@@ -400,6 +408,7 @@ void App::draw(HDC dc)
     text({20, 0, 130, 41}, L"Hex Deck", 1, c.fg, DT_LEFT);
     text({210, 0, 1000, 41}, message, 0, c.accent);
     action(Settings, L"\uE713", 6);
+    action(Minimize, L"\uE921", 6);
     action(Close, L"\uE8BB", 6);
     line(20, 41, 1408);
     wchar_t s[32];
@@ -427,7 +436,7 @@ void App::draw(HDC dc)
     text({48, 250, 77, 42}, L"二进制", 1, c.fg, DT_LEFT);
     text({123, 251, 52, 42}, L"BIN", 2, c.muted, DT_LEFT);
     text({206, 250, 54, 42}, L"刷子", 0, c.muted);
-    box({272, 247, 364, 48}, c.bg, c.line);
+    box({272, 247, 364, 48}, c.bg, c.line, 11);
     const wchar_t *labels[] = {L"复制", L"置 0", L"置 1", L"置反"};
     for (int i = 0; i < 4; i++)
         action(CopyBits + i, labels[i], 0, int(mode) == i);
@@ -435,10 +444,12 @@ void App::draw(HDC dc)
     text({756, 250, 46, 42}, L"旋转", 0, c.fg);
     Color track = rotate ? c.accent : c.line, knob = rotate ? c.ink() : c.muted;
     box({806, 258, 47, 26}, track, track, 13);
-    box({rotate ? 831 : 810, 262, 18, 18}, knob, knob, 9);
+    const int radius = px(9);
+    const int cx = px(rotate ? 840 : 819), cy = px(271);
+    boxes.draw({cx - radius, cy - radius, cx + radius, cy + radius}, knob, knob, radius);
     for (int x : {870, 1192})
     {
-        box({x, 247, 208, 48}, c.off, c.line);
+        box({x, 247, 208, 48}, c.off, c.line, 11);
         line(x + 104, 258, 1, 26);
     }
     action(Left, L"← 左移");
@@ -455,8 +466,8 @@ void App::draw(HDC dc)
         bool on = value & (1u << i);
         bool marked = gesture.active && (gesture.mask & (1u << i));
         if (marked)
-            box({r.x - 2, r.y - 2, 38, 46}, c.fg, c.fg, 7);
-        box(r, on ? c.accent : c.off, on ? c.accent : c.line, 6);
+            box({r.x - 2, r.y - 2, 38, 46}, c.fg, c.fg, 10);
+        box(r, on ? c.accent : c.off, on ? c.accent : c.line, 8);
         text(r, on ? L"1" : L"0", 4, on ? c.ink() : c.fg);
         if (i % 4 == 3)
         {
@@ -531,6 +542,11 @@ LRESULT CALLBACK procedure(HWND h, UINT msg, WPARAM w, LPARAM l)
         app.layout(GetDpiForWindow(h));
         app.sync();
         return 0;
+    case WM_WINDOWPOSCHANGED: {
+        LRESULT result = DefWindowProcW(h, msg, w, l);
+        app.corners.position(h);
+        return result;
+    }
     case WM_DPICHANGED: {
         auto r = (RECT *)l;
         SetWindowPos(h, nullptr, r->left, r->top, 0, 0, SWP_NOZORDER | SWP_NOSIZE | SWP_NOACTIVATE);

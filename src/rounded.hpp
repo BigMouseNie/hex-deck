@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <windows.h>
 
 // Four mirrored, premultiplied BGRA corners. Only the curved pixels need
@@ -23,23 +24,19 @@ class RoundedBoxes
         lastRadius = r;
         lastFill = fill;
         lastBorder = border;
-        constexpr int samples = 8;
-        constexpr int count = samples * samples;
-        const int outer = 2 * samples * r;
-        const int inner = 2 * samples * (r - 1);
+        // Smooth coverage across the curve, keeping the straight one-pixel
+        // border at full opacity. The inner arc shares the outer arc's center.
+        constexpr int count = 255;
+        auto coverage = [](double distance) {
+            double t = std::clamp(0.5 + distance / 1.5, 0.0, 1.0);
+            return int(255 * t * t * (3 - 2 * t) + 0.5);
+        };
         for (int y = 0; y < r; ++y)
             for (int x = 0; x < r; ++x)
             {
-                int covered = 0, inside = 0;
-                for (int v = 0; v < samples; ++v)
-                    for (int u = 0; u < samples; ++u)
-                    {
-                        int dx = 2 * (x * samples + u) + 1;
-                        int dy = 2 * (y * samples + v) + 1;
-                        int d = dx * dx + dy * dy;
-                        covered += d <= outer * outer;
-                        inside += d <= inner * inner;
-                    }
+                double distance = r - std::sqrt((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5));
+                int covered = coverage(distance);
+                int inside = coverage(distance - 1);
                 auto channel = [&](int f, int b) -> DWORD {
                     return (inside * f + (covered - inside) * b + count / 2) / count;
                 };
@@ -79,6 +76,18 @@ class RoundedBoxes
             DeleteDC(source);
     }
 
+    bool updateCorner(HWND corner, int index, COLORREF color)
+    {
+        if (!previous)
+            return false;
+        const int r = side / 2;
+        prepare(r, color, color);
+        POINT from{(index % 2) * r, (index / 2) * r};
+        SIZE size{r, r};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        return UpdateLayeredWindow(corner, nullptr, nullptr, &size, source, &from, 0, &blend, ULW_ALPHA);
+    }
+
     void draw(RECT b, COLORREF fill, COLORREF edge, int radius)
     {
         int r = std::min({radius, side / 2, int(b.right - b.left) / 2, int(b.bottom - b.top) / 2});
@@ -106,5 +115,70 @@ class RoundedBoxes
             for (int i = 0; i < 2; ++i)
                 AlphaBlend(target, i ? b.right - r : b.left, j ? b.bottom - r : b.top, r, r, source, i * r,
                            j * r, r, r, {AC_SRC_OVER, 0, 255, AC_SRC_ALPHA});
+    }
+};
+
+// Keep the native edit controls and the main window opaque. Only the four
+// tiny corner tiles require per-pixel alpha. Owned windows follow the owner
+// in the Z order and are destroyed by Windows along with it.
+class WindowCorners
+{
+    HWND tiles[4]{};
+    int radius = 0;
+
+  public:
+    void position(HWND owner)
+    {
+        if (!radius)
+            return;
+        RECT rect;
+        GetWindowRect(owner, &rect);
+        bool show = IsWindowVisible(owner) && !IsIconic(owner);
+        for (int i = 0; i < 4; ++i)
+        {
+            int x = (i & 1) ? rect.right - radius : rect.left;
+            int y = (i & 2) ? rect.bottom - radius : rect.top;
+            SetWindowPos(tiles[i], nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE |
+                         (show ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
+        }
+    }
+
+    void refresh(HWND owner, int r, COLORREF color)
+    {
+        RECT client;
+        GetClientRect(owner, &client);
+        const int w = client.right, h = client.bottom;
+        if (r < 1 || w < 2*r || h < 2*r || IsIconic(owner))
+            return;
+
+        HDC dc = GetDC(owner);
+        RoundedBoxes corners(dc, r);
+        ReleaseDC(owner, dc);
+        radius = 0;
+        bool ready = true;
+        for (int i = 0; i < 4; ++i)
+        {
+            if (!tiles[i])
+                tiles[i] = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
+                                           L"STATIC", L"", WS_POPUP, 0, 0, r, r, owner, nullptr,
+                                           GetModuleHandleW(nullptr), nullptr);
+            if (!tiles[i] || !corners.updateCorner(tiles[i], i, color))
+                ready = false;
+        }
+        if (!ready)
+        {
+            for (HWND tile : tiles)
+                if (tile) ShowWindow(tile, SW_HIDE);
+            SetWindowRgn(owner, CreateRoundRectRgn(0, 0, w+1, h+1, 2*r, 2*r), TRUE);
+            return;
+        }
+        HRGN body = CreateRectRgn(r, 0, w-r, h);
+        HRGN middle = CreateRectRgn(0, r, w, h-r);
+        CombineRgn(body, body, middle, RGN_OR);
+        DeleteObject(middle);
+        if (!SetWindowRgn(owner, body, TRUE))
+            DeleteObject(body);
+        radius = r;
+        position(owner);
     }
 };
