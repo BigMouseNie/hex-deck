@@ -16,7 +16,7 @@ jobs:
           install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-binutils
       - name: Build and test Win32 x64
         shell: msys2 {0}
-        run: pwsh.exe -NoProfile -File ./build.ps1 -Test
+        run: MSYS2_ARG_CONV_EXCL="*" cmd.exe /d /c "build.cmd -Test"
       - uses: actions/upload-artifact@v4
         with:
           name: HexDeck-windows-x64

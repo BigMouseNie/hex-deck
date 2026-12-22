@@ -27,29 +27,30 @@ struct Palette
     }
 };
 constexpr Palette palettes[] = {
-    {"dark", L"深色", false, color(0x0E1116), color(0x181D25), color(0x343D49), color(0xF3F6FA),
+    {"dark", L"Dark", false, color(0x0E1116), color(0x181D25), color(0x343D49), color(0xF3F6FA),
      color(0xAAB8CB), color(0x86D5BE), color(0x252C37), color(0x28423F)},
-    {"light", L"浅色", true, color(0xF2F5F8), color(0xFFFFFF), color(0xD2DBE4), color(0x162533),
+    {"light", L"Light", true, color(0xF2F5F8), color(0xFFFFFF), color(0xD2DBE4), color(0x162533),
      color(0x516478), color(0x08745F), color(0xEFF3F6), color(0xD4EEE7)},
-    {"ocean", L"深海", false, color(0x081523), color(0x10263C), color(0x294966), color(0xEBF6FF),
+    {"ocean", L"Ocean", false, color(0x081523), color(0x10263C), color(0x294966), color(0xEBF6FF),
      color(0xA6C4DD), color(0x62CEFF), color(0x1D3953), color(0x205274)},
-    {"glacier", L"冰川", true, color(0xE6F0FA), color(0xF8FCFF), color(0xBFD5EC), color(0x122C4B),
+    {"glacier", L"Ice", true, color(0xE6F0FA), color(0xF8FCFF), color(0xBFD5EC), color(0x122C4B),
      color(0x435E7E), color(0x215BB1), color(0xDFECFA), color(0xCEDFF9)},
-    {"violet", L"暮紫", false, color(0x161124), color(0x241C36), color(0x48395F), color(0xF6F0FF),
+    {"violet", L"Violet", false, color(0x161124), color(0x241C36), color(0x48395F), color(0xF6F0FF),
      color(0xC3B3D9), color(0xC9A4FF), color(0x36294D), color(0x50386E)},
-    {"sakura", L"樱花", true, color(0xFBEFF3), color(0xFFFAFC), color(0xE9C9D5), color(0x432234),
+    {"sakura", L"Rose", true, color(0xFBEFF3), color(0xFFFAFC), color(0xE9C9D5), color(0x432234),
      color(0x795366), color(0xAC325F), color(0xF7E4EB), color(0xF5D3E1)},
-    {"amber", L"琥珀", false, color(0x19140F), color(0x292119), color(0x504130), color(0xFFF4E2),
+    {"amber", L"Amber", false, color(0x19140F), color(0x292119), color(0x504130), color(0xFFF4E2),
      color(0xD6BFA4), color(0xFFBF59), color(0x3D3124), color(0x574126)},
-    {"matcha", L"抹茶", true, color(0xEFF2E4), color(0xFCFDF6), color(0xD0DABC), color(0x24331D),
+    {"matcha", L"Matcha", true, color(0xEFF2E4), color(0xFCFDF6), color(0xD0DABC), color(0x24331D),
      color(0x526644), color(0x476828), color(0xE7EED9), color(0xD6E6BD)}};
-constexpr Rect buttons[] = {{1286, 1, 42, 38}, {1336, 1, 42, 38}, {1386, 1, 42, 38},
+constexpr Rect buttons[] = {{1236, 1, 42, 38}, {1286, 1, 42, 38}, {1336, 1, 42, 38}, {1386, 1, 42, 38},
                             {618, 125, 50, 50}, {1334, 125, 50, 50},
-                            {276, 251, 88, 40},  {365, 251, 88, 40}, {454, 251, 88, 40}, {543, 251, 88, 40},
-                            {752, 251, 106, 40}, {874, 251, 97, 40}, {977, 251, 97, 40}, {1196, 251, 97, 40},
+                            {162, 251, 120, 40}, {282, 251, 120, 40}, {402, 251, 120, 40}, {522, 251, 120, 40},
+                            {725, 251, 133, 40}, {874, 251, 97, 40}, {977, 251, 97, 40}, {1196, 251, 97, 40},
                             {1299, 251, 97, 40}};
 enum Action
 {
+    Pin,
     Settings,
     Minimize,
     Close,
@@ -72,7 +73,7 @@ Rect tile(int i)
 }
 Rect input(int i)
 {
-    return i ? Rect{782, 121, 535, 58} : Rect{124, 121, 477, 58};
+    return i ? Rect{782, 119, 535, 65} : Rect{131, 119, 470, 65};
 }
 
 struct App
@@ -85,7 +86,7 @@ struct App
     bool rotate = false, menu = false, syncing = false;
     int hot = -1, theme = 0, invalid = -1;
     double scale = 1;
-    HFONT fonts[8]{};
+    HFONT fonts[9]{};
     HBRUSH background{};
     wchar_t message[100]{}, path[MAX_PATH]{};
     const Palette &colors() const
@@ -124,7 +125,7 @@ struct App
         if (!f)
         {
             if (save)
-                tell(L"无法保存主题");
+                tell(L"Cannot save theme");
             return;
         }
         if (save)
@@ -164,15 +165,16 @@ struct App
         int w = px(1448), h = px(471);
         SetWindowPos(window, nullptr, 0, 0, w, h, SWP_NOZORDER | SWP_NOMOVE | SWP_NOACTIVATE);
         corners.refresh(window, px(19), colors().bg);
-        const int sizes[] = {18, 21, 17, 19, 23, 49, 17, 22};
-        for (int i = 0; i < 8; i++)
+        const int sizes[] = {23, 25, 22, 25, 28, 53, 20, 25, 22};
+        for (int i = 0; i < 9; i++)
         {
             HFONT old = fonts[i];
-            fonts[i] = CreateFontW(-px(sizes[i]), 0, 0, 0, i == 0 || i >= 6 ? FW_NORMAL : FW_BOLD, FALSE,
+            fonts[i] = CreateFontW(-px(sizes[i]), 0, 0, 0, i >= 6 ? FW_NORMAL : i == 0 ? FW_SEMIBOLD : FW_BOLD, FALSE,
                                    FALSE, FALSE, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0,
-                                   i >= 6   ? L"Segoe MDL2 Assets"
+                                   i == 8   ? L"Microsoft YaHei UI"
+                                   : i >= 6 ? L"Segoe MDL2 Assets"
                                    : i >= 2 ? L"Consolas"
-                                            : L"Microsoft YaHei UI");
+                                            : L"Segoe UI");
             if (i == 5)
                 for (auto e : edit)
                     SendMessageW(e, WM_SETFONT, (WPARAM)fonts[5], FALSE);
@@ -218,7 +220,7 @@ struct App
         else
         {
             invalid = i;
-            tell(i ? L"请输入 0 到 4294967295 之间的整数" : L"请输入 1 到 8 位十六进制数");
+            tell(i ? L"Enter 0 to 4294967295" : L"Enter 1 to 8 hex digits");
         }
     }
     void clipboard(const wchar_t *s)
@@ -237,7 +239,7 @@ struct App
                 if (ok)
                 {
                     wchar_t info[80];
-                    swprintf(info, 80, L"已复制  %ls", s);
+                    swprintf(info, 80, L"Copied  %ls", s);
                     tell(info);
                     return;
                 }
@@ -245,13 +247,17 @@ struct App
         }
         if (data)
             GlobalFree(data);
-        tell(L"复制失败，请重试");
+        tell(L"Copy failed. Try again.");
     }
     void showMenu(bool open)
     {
         menu = open;
         ShowWindow(edit[1], open ? SW_HIDE : SW_SHOWNA);
         redraw();
+    }
+    bool pinned() const
+    {
+        return (GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
     }
     int button(Point p) const
     {
@@ -283,6 +289,13 @@ struct App
         }
         switch (id)
         {
+        case Pin:
+            if (SetWindowPos(window, pinned() ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0,
+                             SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE))
+                tell(pinned() ? L"Always on top" : L"Unpinned");
+            else
+                tell(L"Cannot change window order");
+            return;
         case Settings:
             showMenu(true);
             return;
@@ -407,6 +420,7 @@ void App::draw(HDC dc)
     box({0, 0, 1448, 471}, c.bg, c.bg, 0);
     text({20, 0, 130, 41}, L"Hex Deck", 1, c.fg, DT_LEFT);
     text({210, 0, 1000, 41}, message, 0, c.accent);
+    action(Pin, pinned() ? L"\uE77A" : L"\uE718", 6, pinned());
     action(Settings, L"\uE713", 6);
     action(Minimize, L"\uE921", 6);
     action(Close, L"\uE8BB", 6);
@@ -416,15 +430,14 @@ void App::draw(HDC dc)
     {
         int x = 20 + i * 716;
         box({x, 55, 692, 159}, c.panel, c.line, 11);
-        text({x + 28, 61, 110, 42}, i ? L"十进制" : L"十六进制", 1, c.fg, DT_LEFT);
-        text({x + (i ? 106 : 128), 62, 50, 42}, i ? L"DEC" : L"HEX", 2, c.muted, DT_LEFT);
+        text({x + 28, 58, 110, 48}, i ? L"DEC" : L"HEX", 1, c.fg, DT_LEFT);
         box({x + 28, 108, 636, 85}, c.bg,
             invalid == i            ? RGB(230, 90, 90)
             : GetFocus() == edit[i] ? c.accent
                                     : c.line,
             10);
         if (!i)
-            text({x + 45, 108, 60, 85}, L"0x", 5, c.accent);
+            text({x + 42, 108, 70, 85}, L"0x", 5, c.accent);
         if (menu && i)
         {
             format(1, s);
@@ -433,15 +446,13 @@ void App::draw(HDC dc)
         action(CopyHex + i, L"\uE8C8", 7);
     }
     box(panel, c.panel, c.line, 10);
-    text({48, 250, 77, 42}, L"二进制", 1, c.fg, DT_LEFT);
-    text({123, 251, 52, 42}, L"BIN", 2, c.muted, DT_LEFT);
-    text({206, 250, 54, 42}, L"刷子", 0, c.muted);
-    box({272, 247, 364, 48}, c.bg, c.line, 11);
-    const wchar_t *labels[] = {L"复制", L"置 0", L"置 1", L"置反"};
+    text({48, 250, 80, 42}, L"BIN", 1, c.fg, DT_LEFT);
+    box({158, 247, 488, 48}, c.bg, c.line, 11);
+    const wchar_t *labels[] = {L"Copy", L"Set 0", L"Set 1", L"Flip"};
     for (int i = 0; i < 4; i++)
         action(CopyBits + i, labels[i], 0, int(mode) == i);
     action(Rotate, L"");
-    text({756, 250, 46, 42}, L"旋转", 0, c.fg);
+    text({731, 250, 65, 42}, L"旋转", 8, c.fg);
     Color track = rotate ? c.accent : c.line, knob = rotate ? c.ink() : c.muted;
     box({806, 258, 47, 26}, track, track, 13);
     const int radius = px(9);
@@ -452,10 +463,10 @@ void App::draw(HDC dc)
         box({x, 247, 208, 48}, c.off, c.line, 11);
         line(x + 104, 258, 1, 26);
     }
-    action(Left, L"← 左移");
-    action(Right, L"右移 →");
-    action(Clear, L"清零");
-    action(Invert, L"取反");
+    action(Left, L"<<", 4);
+    action(Right, L">>", 4);
+    action(Clear, L"Clear");
+    action(Invert, L"NOT");
     wchar_t hex[32];
     format(0, hex);
     for (int i = 0; i < 32; i++)
@@ -497,15 +508,14 @@ void App::draw(HDC dc)
     if (menu)
     {
         box(menuBox, c.panel, c.line, 10);
-        text({1086, 48, 70, 36}, L"主题", 0, c.fg, DT_LEFT);
+        text({1086, 48, 140, 36}, L"Theme", 0, c.fg, DT_LEFT);
         for (int i = 0; i < 8; i++)
         {
             Rect r = tile(i);
             auto &a = palettes[i];
             box(r, a.bg, i == theme || hot == 20 + i ? c.accent : c.line);
-            box({r.x + 12, r.y + 13, 22, 22}, a.accent, a.accent, 5);
-            box({r.x + 37, r.y + 13, 22, 22}, a.off, a.line, 5);
-            text({r.x + 66, r.y, 55, 48}, a.name, 0, a.fg);
+            box({r.x + 11, r.y + 13, 22, 22}, a.accent, a.accent, 5);
+            text({r.x + 44, r.y, 89, 48}, a.name, 0, a.fg);
             if (i == theme)
                 text({r.x + 121, r.y, 28, 48}, L"\uE73E", 6, a.accent);
         }

@@ -100,12 +100,18 @@ int wmain()
     DWORD after = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
     printf("GDI objects: %lu -> %lu\n", handles, after);
     assert(after <= handles + 1);
+    assert(!app.pinned());
+    app.press(center(buttons[Pin]));
+    assert(app.pinned());
     const Word beforeMinimize = app.value;
     app.press(center(buttons[Minimize]));
     assert(IsIconic(h));
     ShowWindow(h, SW_RESTORE);
     assert(!IsIconic(h) && app.value == beforeMinimize);
     SetWindowPos(h, nullptr, 48, 48, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    assert(app.pinned());
+    app.press(center(buttons[Pin]));
+    assert(!app.pinned() && app.value == beforeMinimize);
     RECT owner{};
     GetWindowRect(h, &owner);
     unsigned corners = 0;
